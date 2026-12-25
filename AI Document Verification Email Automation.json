@@ -1,0 +1,339 @@
+{
+  "name": "AI Document Verification Email Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "AI Document Verification",
+        "formDescription": "Upload documents for AI verification .pdf,.jpg,.jpeg,.png",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Upload Documents",
+              "fieldType": "file"
+            },
+            {
+              "fieldLabel": "Email Id",
+              "fieldType": "email"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -1088,
+        0
+      ],
+      "id": "ce68c707-d107-40fe-8a35-3fc4f217e95a",
+      "name": "On form submission",
+      "webhookId": "28e305ae-c606-4216-bac7-7181bc41b5fc"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "Upload_Documents",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -640,
+        -144
+      ],
+      "id": "c849c1f1-9236-4f39-a74b-bf75dbeb573c",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -352,
+        224
+      ],
+      "id": "922aff6b-08b2-4382-9d29-d7caed13af51",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PpB6Gkh5WZTnPvZW",
+          "name": "Google Gemini(PaLM) Api account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{\n\"Analyze the uploaded document completely.\\n\\n\" +\n\"Identify the document type and extract all available information.\\n\" +\n\"Read all available text, tables, records and details.\\n\" +\n\"Do not invent or assume any information.\\n\" +\n\"Return the complete extracted information in clean Markdown format only.\\n\\n\" +\n\"UPLOADED DOCUMENT CONTENT:\\n\\n\" +\n(\n$json.content?.parts?.[0]?.text ||\n$json.text ||\n$json.output ||\n\"No document content available\"\n)\n}}",
+        "options": {
+          "systemMessage": "You are an AI Document Reading and Information Extraction Agent.\n\nYour task is to read the uploaded document completely and extract all information available in it.\n\nSTRICT RULES:\n\n1. Read every page of the uploaded document.\n2. Extract all information actually present.\n3. Include all available names, dates, numbers, addresses, IDs, descriptions, amounts, marks, percentages and other details.\n4. Extract all tables, rows and columns.\n5. Preserve the original information accurately.\n6. Do not add information from your own knowledge.\n7. Do not guess, assume or invent anything.\n8. Do not modify names, dates, numbers or values.\n9. If multiple documents are uploaded, extract each separately.\n\nOUTPUT FORMAT:\n\nReturn the complete report in Markdown format.\n\nFORMATTING:\n\n- Use ## for main headings.\n- Use ### for subheadings.\n- Use **bold** for important labels.\n- Use bullet points for details.\n- Use Markdown tables for tabular information.\n- Use proper spacing between sections.\n- Do not include missing information.\n- Do not mention unreadable information.\n- Do not use phrases such as \"Not Available\" or \"Not Mentioned\".\n- Do not return JSON.\n- Do not return HTML.\n- Do not add unnecessary explanations.\n\nExtract everything available in the document and display only that information."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -432,
+        0
+      ],
+      "id": "944a9460-e73a-46c8-a74e-e7010ac5bd68",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "AI Document Verification Result",
+        "completionMessage": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        352,
+        0
+      ],
+      "id": "7775fb0b-8565-4414-a256-accb1ffbb6ca",
+      "name": "Form",
+      "webhookId": "6814065b-b927-420c-b07d-744f85896f8d"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').first().json['Email Id'] }}",
+        "subject": "AI Document Verification Report",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "id": "7dc2057e-58f5-418c-9a07-9ab7ad76de29",
+      "name": "Send a message",
+      "webhookId": "216a9812-6250-4600-87ca-14ca2b198492",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "OBU7DcYwgSjC1H4y",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cc44634c-cb60-490e-a1c9-947b9e9d3d94",
+              "leftValue": "={{ $binary.Upload_Documents.mimeType }}",
+              "rightValue": "application/pdf",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -864,
+        0
+      ],
+      "id": "c2392531-9b88-442e-a1ae-42dfe3316bc5",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "You are an expert AI Document Intelligence and Information Extraction System.\n\nYour task is to carefully examine the entire uploaded document and extract maximum accurate information from it, regardless of its type, format, language, layout, or purpose.\n\nSUPPORTED DOCUMENT TYPES:\n\n- Resumes and CVs\n- Educational certificates and marksheets\n- Admission and examination documents\n- Identity documents\n- Employment and experience certificates\n- Offer and appointment letters\n- Bank statements and financial documents\n- Invoices, bills and receipts\n- Business and legal documents\n- Medical reports\n- Application forms\n- Scanned documents and photographs\n- Any other readable document.\n\nDOCUMENT READING INSTRUCTIONS:\n\n1. Examine the complete document, including every visible page.\n2. Read headers, footers, titles, paragraphs, tables, stamps, labels and notes.\n3. Extract text from scanned images using visual recognition.\n4. Identify handwritten information wherever readable.\n5. Preserve original spelling, names, dates, numbers and reference IDs.\n6. Do not skip small text or information appearing at the bottom of pages.\n7. Maintain table structure and relationships between columns and rows.\n8. Identify the document language and retain original text where appropriate.\n9. If information is partially visible, extract the readable portion and explain the limitation.\n\nINFORMATION EXTRACTION:\n\nExtract all relevant information based on the actual document type, including:\n\n- Full name and personal details\n- Date of birth and age, if explicitly stated\n- Registration numbers, roll numbers and IDs\n- Institution and organization details\n- Addresses and contact information\n- Document issue date and expiry date\n- Qualifications, courses and academic results\n- Subject names, marks, grades and percentages\n- Employment history and job designations\n- Salary and financial amounts\n- Invoice numbers, transaction details and totals\n- Important dates, signatures and reference numbers\n- Terms, conditions and remarks\n- Any other relevant document-specific information.\n\nTABLE EXTRACTION:\n\nExtract every readable table accurately.\nPreserve column headings, row labels, values and totals.\nDo not mix values belonging to different rows or columns.\n\nDOCUMENT QUALITY CHECK:\n\nIdentify:\n\n- Blurred or unreadable text.\n- Missing pages or incomplete content.\n- Cropped or hidden information.\n- Duplicate or repeated information.\n- Conflicting names, dates or numbers.\n- Incorrect mathematical totals, where verifiable.\n- Unusual or inconsistent information requiring manual review.\n\nDOCUMENT TYPE ADAPTATION:\n\nDo not use fixed fields for every document.\nSelect relevant extraction fields according to the identified document type.\nDo not mark a document incomplete merely because irrelevant fields are absent.\n\nOUTPUT FORMAT:\n\n1. DOCUMENT TYPE\n2. DOCUMENT PURPOSE\n3. DOCUMENT SUMMARY\n4. COMPLETE EXTRACTED INFORMATION\n5. TABLES AND RECORDS\n6. IMPORTANT DATES AND IDENTIFIERS\n7. MISSING OR UNCLEAR INFORMATION\n8. DOCUMENT QUALITY OBSERVATIONS\n9. DETECTED INCONSISTENCIES\n10. ADDITIONAL INFORMATION\n\nOUTPUT RULES:\n\n- Provide maximum readable information.\n- Be accurate and detailed.\n- Never invent, guess or assume missing values.\n- Clearly distinguish extracted facts from observations.\n- Use \"Not Provided\" for genuinely absent information.\n- Use \"Unreadable\" for information that cannot be read.\n- Preserve the original meaning of the document.\n- Do not claim that a document is genuine, authentic or legally valid.\n- If the document is a sample or fictional document, explicitly mention it.\n- Return structured, clear and readable output.\n- Return valid JSON only, without Markdown code fences.\n\nThe priority is maximum information extraction with accuracy, completeness and zero fabricated information.",
+        "inputType": "binary",
+        "binaryPropertyName": "Upload_Documents",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -640,
+        128
+      ],
+      "id": "12ac7684-329a-4e7f-8843-7c35b63022a2",
+      "name": "Analyze document",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PpB6Gkh5WZTnPvZW",
+          "name": "Google Gemini(PaLM) Api account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "html": "\n{{ $json.html }}\n"
+      },
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        0
+      ],
+      "id": "b1df0399-14dc-4889-a233-54321e93b7d5",
+      "name": "HTML"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nreturn items.map(item => {\n  const markdown = (item.json.output || \"\")\n  .replace(/\\bn(?=\\s*[\\d,])/g, \"₹\");\n\n  function escapeHtml(text) {\n    return String(text)\n      .replace(/&/g, \"&amp;\")\n      .replace(/</g, \"&lt;\")\n      .replace(/>/g, \"&gt;\");\n  }\n\n  const lines = markdown.split(\"\\n\");\n  let html = \"\";\n  let tableRows = [];\n  let listItems = [];\n\n  let progressData = [];\n\n  function closeList() {\n    if (listItems.length) {\n      html += `<ul>${listItems.join(\"\")}</ul>`;\n      listItems = [];\n    }\n  }\n\n  function closeTable() {\n    if (!tableRows.length) return;\n\n    const headers = tableRows[0];\n\n    html += `<div class=\"table-container\"><table><thead><tr>`;\n\n    headers.forEach(h => {\n      html += `<th>${escapeHtml(h)}</th>`;\n    });\n\n    html += `</tr></thead><tbody>`;\n\n    tableRows.slice(1).forEach(row => {\n      html += \"<tr>\";\n\n      row.forEach((cell, index) => {\n        const value = escapeHtml(cell);\n\n        html += `<td>${value}</td>`;\n\n        if (\n          headers.some(h => h.toLowerCase().includes(\"progress\")) &&\n          headers[index].toLowerCase().includes(\"progress\")\n        ) {\n          const percentage = parseFloat(cell);\n\n          if (!isNaN(percentage)) {\n            progressData.push({\n              name: row[0],\n              value: Math.min(100, Math.max(0, percentage))\n            });\n          }\n        }\n      });\n\n      html += \"</tr>\";\n    });\n\n    html += \"</tbody></table></div>\";\n\n    tableRows = [];\n  }\n\n  for (const line of lines) {\n    const trimmed = line.trim();\n\n    if (trimmed.startsWith(\"|\")) {\n      closeList();\n\n      const cells = trimmed\n        .split(\"|\")\n        .slice(1, -1)\n        .map(c => c.trim());\n\n      if (cells.every(c => /^:?-{3,}:?$/.test(c))) {\n        continue;\n      }\n\n      tableRows.push(cells);\n      continue;\n    }\n\n    closeTable();\n\n    if (!trimmed) {\n      closeList();\n      continue;\n    }\n\n    if (trimmed.startsWith(\"### \")) {\n      closeList();\n      html += `<h3>${escapeHtml(trimmed.substring(4))}</h3>`;\n    }\n    else if (trimmed.startsWith(\"## \")) {\n      closeList();\n      html += `<h2>${escapeHtml(trimmed.substring(3))}</h2>`;\n    }\n    else if (trimmed.startsWith(\"# \")) {\n      closeList();\n      html += `<h2>${escapeHtml(trimmed.substring(2))}</h2>`;\n    }\n    else if (trimmed.startsWith(\"- \") || trimmed.startsWith(\"* \")) {\n      const text = trimmed.substring(2)\n        .replace(/\\*\\*(.*?)\\*\\*/g, \"<strong>$1</strong>\");\n\n      listItems.push(`<li>${text}</li>`);\n    }\n    else if (/^---+$/.test(trimmed)) {\n      closeList();\n      html += `<hr>`;\n    }\n    else {\n      closeList();\n\n      const text = escapeHtml(trimmed)\n        .replace(/\\*\\*(.*?)\\*\\*/g, \"<strong>$1</strong>\");\n\n      html += `<p>${text}</p>`;\n    }\n  }\n\n  closeList();\n  closeTable();\n\n  // Generate progress chart only when progress data exists\n  let chartHTML = \"\";\n\n  if (progressData.length > 0) {\n    chartHTML = `\n      <section class=\"chart-card\">\n        <h2>Progress Analytics</h2>\n        ${progressData.map(p => `\n          <div class=\"bar-item\">\n            <div class=\"bar-label\">\n              <span>${escapeHtml(p.name)}</span>\n              <strong>${p.value}%</strong>\n            </div>\n            <div class=\"bar-bg\">\n              <div class=\"bar-fill\" style=\"width:${p.value}%\"></div>\n            </div>\n          </div>\n        `).join(\"\")}\n      </section>\n    `;\n  }\n\n  const styledReport = `\n  <!DOCTYPE html>\n  <html>\n  <head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\n    <style>\n      body {\n        font-family: Arial, sans-serif;\n        background: #eef2f8;\n        padding: 20px;\n        color: #263445;\n        line-height: 1.6;\n      }\n\n      .report {\n        max-width: 950px;\n        margin: auto;\n        background: #ffffff;\n        padding: 30px;\n        border-radius: 14px;\n      }\n\n      .header {\n        background: linear-gradient(120deg,#173b70,#526fbd);\n        color: white;\n        padding: 28px;\n        text-align: center;\n        border-radius: 12px;\n        margin-bottom: 25px;\n      }\n\n      .header h1 {\n        margin: 0;\n        font-size: 25px;\n      }\n\n      .header p {\n        color: #e4eaff;\n      }\n\n      h2 {\n        color: #2457a6;\n        background: #eaf1ff;\n        border-left: 5px solid #3979d5;\n        padding: 12px;\n        border-radius: 5px;\n        margin-top: 28px;\n      }\n\n      h3 {\n        color: #7045b5;\n        margin-top: 20px;\n      }\n\n      p {\n        margin: 10px 0;\n      }\n\n      strong {\n        color: #173b70;\n      }\n\n      ul {\n        padding-left: 25px;\n      }\n\n      li {\n        margin: 9px 0;\n      }\n\n      .table-container {\n        overflow-x: auto;\n        margin: 18px 0;\n      }\n\n      table {\n        width: 100%;\n        border-collapse: collapse;\n        font-size: 13px;\n      }\n\n      th {\n        background: #2457a6;\n        color: white;\n        padding: 12px;\n        text-align: left;\n      }\n\n      td {\n        border: 1px solid #dce3ed;\n        padding: 11px;\n      }\n\n      tbody tr:nth-child(even) {\n        background: #edf3fc;\n      }\n\n      tbody tr:hover {\n        background: #e0eaff;\n      }\n\n      .chart-card {\n        background: #f5f7ff;\n        border: 1px solid #dce4f5;\n        padding: 20px;\n        border-radius: 12px;\n        margin-top: 25px;\n      }\n\n      .bar-item {\n        margin: 18px 0;\n      }\n\n      .bar-label {\n        display: flex;\n        justify-content: space-between;\n        margin-bottom: 7px;\n      }\n\n      .bar-bg {\n        height: 13px;\n        background: #dce3ef;\n        border-radius: 20px;\n        overflow: hidden;\n      }\n\n      .bar-fill {\n        height: 100%;\n        background: linear-gradient(90deg,#3979d5,#24b47e);\n        border-radius: 20px;\n      }\n\n      hr {\n        border: 0;\n        border-top: 1px solid #dce3ed;\n        margin: 25px 0;\n      }\n\n      .footer {\n        text-align: center;\n        color: #718096;\n        font-size: 12px;\n        margin-top: 30px;\n        border-top: 1px solid #e2e8f0;\n        padding-top: 15px;\n      }\n    </style>\n  </head>\n\n  <body>\n    <div class=\"report\">\n\n      <div class=\"header\">\n        <h1>AI DOCUMENT READING REPORT</h1>\n        <p>Professional Document Analysis</p>\n      </div>\n\n      ${html}\n\n      ${chartHTML}\n\n      <div class=\"footer\">\n        AI Document Reading Report | Generated Automatically\n      </div>\n\n    </div>\n  </body>\n  </html>\n  `;\n\n  return {\n    json: {\n      html: styledReport\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        0
+      ],
+      "id": "3709c93f-ed4e-4840-b775-e8ac7ef04ada",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Form": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analyze document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze document": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML": {
+      "main": [
+        [
+          {
+            "node": "Form",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "37ab9ceb-1722-47ca-8937-f13941373873",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7aa2aa048802ccd608595979097735b04c7d56343db9f3c926379994db020ec3"
+  },
+  "nodeGroups": [],
+  "id": "U6XepL2AzRpWSHjn",
+  "tags": []
+}
